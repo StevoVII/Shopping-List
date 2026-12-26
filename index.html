@@ -50,7 +50,7 @@
         
         <div id="stepGenerate">
             <button class="btn-blue" onclick="startHost()">Generate QR Code</button>
-            <button class="btn-blue" onclick="startCamera()">Scan QR Code</button>
+            <button id="scan-button" class="btn-blue" onclick="startCamera()">Scan QR Code</button>
             <img id="qrcodeCanvas" class="qr_code hidden" width="260" height="260"></img>
         </div>
 
@@ -109,8 +109,8 @@
 
     <script>
         const video = document.getElementById('camera-feed');
-    const switchBtn = document.getElementById('switch-btn');
-    const errorMsg = document.getElementById('error-msg');
+    // const switchBtn = document.getElementById('switch-btn');
+    // const errorMsg = document.getElementById('error-msg');
 
     let currentStream = null;
     let useRearCamera = true; // Defaults to back camera on phones
@@ -139,15 +139,15 @@
       }
     }
 
-    switchBtn.addEventListener('click', () => {
-      useRearCamera = !useRearCamera;
-      startCamera();
+    // switchBtn.addEventListener('click', () => {
+    //   useRearCamera = !useRearCamera;
+    //   startCamera();
     });
 
     // // Start the feed automatically when the page loads
     // startCamera();
   
-    document.getElementById('start-btn').addEventListener('click', startCamera);
+    document.getElementById('scan-button').addEventListener('click', startCamera);
         function simulateScan(type) {
             const textarea = document.getElementById('resultBox');
             const statusText = document.getElementById('scanStatusText');

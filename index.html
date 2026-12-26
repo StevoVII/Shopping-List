@@ -288,6 +288,12 @@
         }
 
         renderList(false);
+        // Register the Service Worker for offline PWA functionality
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service_worker.js');
+      });
+    }
     </script>
 </body>
 </html>

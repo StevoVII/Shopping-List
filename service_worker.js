@@ -1,4 +1,4 @@
-const CACHE_NAME = 'camera-pwa-v1';
+const CACHE_NAME = 'shopping-list';
 const ASSETS = [
   './',
   './index.html',

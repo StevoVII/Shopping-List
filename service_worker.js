@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shopping-list-cache';
+const CACHE_NAME = 'shopping-list-cache1';
 const ASSETS = [
   './',
   './index.html',

@@ -1,79 +1,138 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#121212">
-  <title>Shopping List</title>
-  <link rel="manifest" href="manifest.json">
-  <style>
-    body {
-      font-family: system-ui, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      margin: 0;
-      background-color: #121212;
-      color: #ffffff;
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Serverless IPv6 Sync</title>
+    <!-- Tailwind CSS for high-fidelity UI layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, sans-serif; padding: 20px; max-width: 480px; margin: 0 auto; background: #f5f5f7; color: #1d1d1f; }
+        .card { background: white; padding: 20px; border-radius: 12px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); text-align: center; }
+        .input-group { display: flex; gap: 8px; margin: 12px 0; }
+        input[type="text"] { flex: 1; padding: 12px; border: 1px solid #d2d2d7; border-radius: 8px; font-size: 16px; }
+        button { padding: 12px 16px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; }
+        .btn-blue { background: #0071e3; color: white; }
+        #qrcodeCanvas { max-width: 100%; height: auto; margin: 15px auto; display: block; background: #fff; padding: 10px; border: 1px dashed #d2d2d7; border-radius: 8px; }
+        ul { list-style: none; padding: 0; }
+        li { background: white; padding: 16px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .checked { text-decoration: line-through; color: #8e8e93; }
+        .hidden { display: none; }
+        /* Smooth scanning line animation */
+        @keyframes scan {
+            0%, 100% { top: 5%; }
+            50% { top: 90%; }
+        }
+        .scanner-line {
+            animation: scan 2.5s infinite ease-in-out;
+        }
+        /* Custom scrollbar styling for the textarea */
+        textarea::-webkit-scrollbar {
+            width: 6px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 3px;
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            border-radius: 12px;
+            background-color: #000;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
     }
-    video {
-      width: 100%;
-      max-width: 640px;
-      border-radius: 12px;
-      background-color: #000;
-    }
-    .controls {
-      margin-top: 16px;
-      display: flex;
-      gap: 12px;
-    }
-    button {
-      padding: 12px 20px;
-      font-size: 16px;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      background-color: #2563eb;
-      color: white;
-    }
-    #error-msg {
-      color: #f87171;
-      margin-top: 12px;
-      text-align: center;
-      padding: 0 16px;
-    }
-  </style>
+    </style>
 </head>
 <body>
 
-  <video id="camera-feed" autoplay playsinline muted></video>
+    <div class="card" id="connectionCard">
+        <!-- <h3>🔗 True Serverless Sync</h3> -->
+        
+        <div id="stepGenerate">
+            <button class="btn-blue" onclick="startHost()">Generate QR Code</button>
+            <button class="btn-blue" onclick="startCamera()">Scan QR Code</button>
+            <img id="qrcodeCanvas" class="qr_code hidden" width="260" height="260"></img>
+        </div>
 
-  <div class="controls">
-    <button id="switch-btn">Switch Camera</button>
-  </div>
-  <p id="error-msg"></p>
+        <div id="stepAnswer" class="hidden">
+            <p style="font-size: 14px; margin: 10px 0 5px 0;">Paste the scanned text data below:</p>
+            <div class="input-group">
+                <input type="text" id="handshakeInput" placeholder="Paste connection text...">
+                <button class="btn-blue" onclick="acceptAnswer()">Connect</button>
+            </div>
+        </div>
+        <p id="status" style="font-size:14px; font-weight:bold; color:#8e8e93; margin-top: 10px;">Disconnected</p>
+    </div>
 
-  <script>
-    const video = document.getElementById('camera-feed');
+    <!-- Viewfinder / Camera Simulation Box -->
+        <div class="relative bg-slate-950 aspect-square w-full rounded-3xl overflow-hidden border border-slate-800 shadow-2xl flex flex-col justify-center items-center group">
+            
+            <!-- Mock Video/Camera Stream Background Graphics -->
+            <!-- <div class="absolute inset-0 opacity-20 bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px]"></div> -->
+            <!-- playsinline is required for iOS Safari to play video without forcing fullscreen -->
+            <video id="camera-feed" autoplay playsinline muted></video>
+            
+            
+            <!-- Viewfinder Target Framing Brackets -->
+            <div class="absolute top-12 left-12 w-8 h-8 border-t-4 border-l-4 border-emerald-500 rounded-tl-lg"></div>
+            <div class="absolute top-12 right-12 w-8 h-8 border-t-4 border-r-4 border-emerald-500 rounded-tr-lg"></div>
+            <div class="absolute bottom-12 left-12 w-8 h-8 border-b-4 border-l-4 border-emerald-500 rounded-bl-lg"></div>
+            <div class="absolute bottom-12 right-12 w-8 h-8 border-b-4 border-r-4 border-emerald-500 rounded-br-lg"></div>
+            
+            <!-- Animated Scanning Laser Line -->
+            <div id="scannerLine" class="scanner-line absolute left-8 right-8 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_12px_#10b981]"></div>
+
+            <!-- Central Mock QR Code silhouette -->
+            <svg class="w-32 h-32 text-slate-800 transition-transform group-hover:scale-105 duration-500" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M3 3h6v6H3V3zm2 2v2h2V5H5zm8-2h6v6h-6V3zm2 2v2h2V5h-2zM3 15h6v6H3v-6zm2 2v2h2v-2H5zm13-2h3v2h-3v-3zm3 3h-3v3h3v-3zm-3 1h-2v2h2v-2zm-3-4h2v3h-2v-3zm0 4h2v2h-2v-2zm-3-4h2v2h-2v-2zm0 2h-2v2h2v-2zm-2-4h2v2h-2v-2zm7-2h2v2h-2V9zm-2 2h2v2h-2v-2z"/>
+            </svg>
+
+            <!-- Camera controls overlay -->
+            <div class="absolute bottom-4 left-0 right-0 flex justify-center space-x-4 px-6">
+                <!-- <button class="p-2.5 rounded-full bg-slate-900/80 border border-slate-700/50 hover:bg-slate-800 backdrop-blur transition-all text-slate-300" title="Toggle Flash"> -->
+                    <!-- Flash Icon SVG -->
+                    <!-- <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+                </button> -->
+                <!-- <button class="p-2.5 rounded-full bg-slate-900/80 border border-slate-700/50 hover:bg-slate-800 backdrop-blur transition-all text-slate-300" title="Switch Camera"> -->
+                    <!-- Switch Cam Icon SVG -->
+                    <!-- <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                </button> -->
+            </div>
+        </div>
+
+    <h2>🛒 Shopping List</h2>
+    <div class="input-group">
+        <input type="text" id="itemInput" placeholder="Add items...">
+        <button class="btn-blue" onclick="addItem()">Add</button>
+    </div>
+    <ul id="listContainer"></ul>
+
+    <script>
+        const video = document.getElementById('camera-feed');
     const switchBtn = document.getElementById('switch-btn');
     const errorMsg = document.getElementById('error-msg');
 
     let currentStream = null;
-    let useRearCamera = true;
+    let useRearCamera = true; // Defaults to back camera on phones
 
     async function startCamera() {
+        alert("Start Camer Button Clicked.");
       errorMsg.textContent = '';
+
+      // Stop any active video tracks before switching cameras
       if (currentStream) {
         currentStream.getTracks().forEach(track => track.stop());
       }
 
+      const constraints = {
+        audio: false,
+        video: {
+          facingMode: useRearCamera ? 'environment' : 'user'
+        }
+      };
+
       try {
-        currentStream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: useRearCamera ? 'environment' : 'user' }
-        });
+        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
         video.srcObject = currentStream;
       } catch (err) {
         errorMsg.textContent = `Camera error (${err.name}): ${err.message}`;
@@ -85,14 +144,150 @@
       startCamera();
     });
 
-    startCamera();
+    // // Start the feed automatically when the page loads
+    // startCamera();
+  
+    document.getElementById('start-btn').addEventListener('click', startCamera);
+        function simulateScan(type) {
+            const textarea = document.getElementById('resultBox');
+            const statusText = document.getElementById('scanStatusText');
+            const scannerLine = document.getElementById('scannerLine');
+            
+            // Add visual flash effect to scanner beam
+            scannerLine.classList.remove('bg-gradient-to-r');
+            scannerLine.style.backgroundColor = '#6ee7b7';
+            scannerLine.style.height = '6px';
+            
+            setTimeout(() => {
+                scannerLine.classList.add('bg-gradient-to-r');
+                scannerLine.style.backgroundColor = '';
+                scannerLine.style.height = '';
+            }, 150);
 
-    // Register the Service Worker for offline PWA functionality
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./service_worker.js');
-      });
-    }
-  </script>
+            // Pop data out into UI box
+            textarea.value = mockData[type];
+            
+            // Adjust status bar layout indicators
+            statusText.innerText = "Success ✓";
+            statusText.classList.remove('text-slate-500');
+            statusText.classList.add('text-emerald-400');
+            
+            showToast("QR code detected & decoded!");
+        }
+
+        function drawRealQR(textData) {
+            var imgVar = `https://genqrcode.com/embedded?text=${textData}&bordersize=0`;
+            document.getElementById('qrcodeCanvas').src = imgVar;
+            console.log("this")
+            document.getElementById('status').innerText = "🟢 QR Generated";
+        }
+
+        // --- CORE WEBRTC SYSTEM LOGIC ---
+        let shoppingList = JSON.parse(localStorage.getItem('pure_p2p_list')) || [];
+        let pc = new RTCPeerConnection({ iceServers: [] }); 
+        let dataChannel = null;
+
+        pc.onicecandidate = (e) => {
+            if (e.candidate === null) {
+                const offerB64 = btoa(JSON.stringify(pc.localDescription));
+                drawRealQR(offerB64);
+                console.log(offerB64);
+            }
+        };
+
+        async function startHost() {
+            document.getElementById('status').innerText = "Gathering network interfaces...";
+            dataChannel = pc.createDataChannel("shoppingSync");
+            setupChannelListeners(dataChannel);
+
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            
+            document.getElementById('stepAnswer').classList.remove('hidden');
+        }
+
+        async function acceptAnswer() {
+            const rawInput = document.getElementById('handshakeInput').value.trim();
+            if(!rawInput) return alert("Please paste the token data string.");
+            
+            try {
+                const remoteDesc = JSON.parse(atob(rawInput));
+
+                if (remoteDesc.type === "offer") {
+                    pc.ondatachannel = (e) => {
+                        dataChannel = e.channel;
+                        setupChannelListeners(dataChannel);
+                    };
+                    await pc.setRemoteDescription(remoteDesc);
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    
+                    const answerB64 = btoa(JSON.stringify(pc.localDescription));
+                    navigator.clipboard.writeText(answerB64);
+                    alert("Answer connection token generated and copied! Paste this onto your partner's phone box.");
+                } else if (remoteDesc.type === "answer") {
+                    await pc.setRemoteDescription(remoteDesc);
+                }
+            } catch(err) {
+                alert("Invalid sync code configuration. Please verify text payload extraction.");
+            }
+        }
+
+        function setupChannelListeners(channel) {
+            channel.onopen = () => {
+                document.getElementById('status').innerText = "🟢 Connected Direct via Cell Tower IPv6!";
+                document.getElementById('status').style.color = "#34c759";
+                document.getElementById('connectionCard').classList.add('hidden');
+                channel.send(JSON.stringify(shoppingList));
+            };
+
+            channel.onmessage = (e) => {
+                const incomingList = JSON.parse(e.data);
+                incomingList.forEach(incomingItem => {
+                    const idx = shoppingList.findIndex(l => l.text.toLowerCase() === incomingItem.text.toLowerCase());
+                    if (idx === -1) shoppingList.push(incomingItem);
+                    else shoppingList[idx].checked = incomingItem.checked;
+                });
+                renderList(false);
+            };
+        }
+
+        function renderList(shouldBroadcast = true) {
+            const container = document.getElementById('listContainer');
+            container.innerHTML = '';
+            shoppingList.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <span class="${item.checked ? 'checked' : ''}" style="flex:1; cursor:pointer;" onclick="toggleCheck(${index})">${item.text}</span>
+                    <button style="color:#ff3b30; background:none; font-size:16px;" onclick="deleteItem(${index})">✕</button>
+                `;
+                container.appendChild(li);
+            });
+            localStorage.setItem('pure_p2p_list', JSON.stringify(shoppingList));
+            if (shouldBroadcast && dataChannel && dataChannel.readyState === "open") {
+                dataChannel.send(JSON.stringify(shoppingList));
+            }
+        }
+
+        function addItem() {
+            const input = document.getElementById('itemInput');
+            if (!input.value.trim()) return;
+            shoppingList.push({ text: input.value.trim(), checked: false });
+            input.value = '';
+            renderList();
+        }
+
+        function toggleCheck(index) {
+            shoppingList[index].checked = !shoppingList[index].checked;
+            renderList();
+        }
+
+        function deleteItem(index) {
+            shoppingList.splice(index, 1);
+            renderList();
+        }
+
+        renderList(false);
+    </script>
 </body>
 </html>
